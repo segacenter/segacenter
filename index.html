@@ -1,0 +1,200 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>Game Center Timers</title>
+  <style>
+body {
+  font-family: 'Segoe UI', sans-serif;
+  background-color: rgb(21,21,22);
+  color: #eee;
+  padding: 20px;
+}
+
+.main-title {
+  text-align: center;
+  font-size: 48px;
+  font-weight: bold;
+  color: #174ee3;
+}
+
+#players {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  gap: 20px;
+}
+
+.player {
+  background: #1a2255;
+  border-radius: 12px;
+  padding: 15px;
+  border: 6px solid rgb(20,64,126);
+  text-align: center;
+}
+
+.player.started {
+  border-color: rgb(6,94,6);
+  background-color: #0d2f12;
+}
+
+.player.paused {
+  border-color: rgb(98,16,16);
+  background-color: rgb(58,16,16);
+}
+
+.player h4 {
+  font-size: 1.8em;
+  color: #408df7;
+  margin: 5px 0;
+}
+
+.time {
+  font-size: 24px;
+  margin: 10px 0;
+}
+
+.cost {
+  font-size: 20px;
+  color: #ffd700;
+  margin-bottom: 10px;
+}
+
+button {
+  border: none;
+  border-radius: 8px;
+  padding: 8px 18px;
+  font-size: 16px;
+  font-weight: bold;
+  cursor: pointer;
+  margin: 3px;
+}
+
+.start-btn { background:#4CAF50; }
+.pause-btn { background:#da3939; }
+.resume-btn { background:#4CAF50; }
+.reset-btn { background:#f36e16; }
+
+table {
+  width: 300px;
+  margin: 20px auto;
+  border-collapse: collapse;
+}
+
+td, th {
+  border: 1px solid #555;
+  padding: 8px;
+  text-align: center;
+}
+  </style>
+</head>
+<body>
+
+<h2 class="main-title">Sega Game Center</h2>
+
+<table>
+  <tr>
+    <th style="color:#4CAF50;">Started</th>
+    <th style="color:#ff4c4c;">Not Started</th>
+  </tr>
+  <tr>
+    <td id="countStarted">0</td>
+    <td id="countNotStarted">0</td>
+  </tr>
+</table>
+
+<div id="players"></div>
+
+<script>
+const numPlayers = 24;
+const pricePerHour = 3000;
+const playersDiv = document.getElementById("players");
+let intervals = {};
+
+function format(ms){
+  const s = Math.floor(ms/1000);
+  const h = String(Math.floor(s/3600)).padStart(2,'0');
+  const m = String(Math.floor((s%3600)/60)).padStart(2,'0');
+  const sec = String(s%60).padStart(2,'0');
+  return `${h}:${m}:${sec}`;
+}
+
+function updateDisplay(i, elapsed){
+  document.getElementById(`time${i}`).textContent = format(elapsed);
+  const cost = Math.floor((elapsed / 3600000) * pricePerHour);
+  document.getElementById(`cost${i}`).textContent = `💰 ${cost} دینار`;
+}
+
+function startTimer(i){
+  const key = `ps${i}`;
+  let data = JSON.parse(localStorage.getItem(key)) || { elapsed:0, running:false };
+  if (data.running) return;
+  data.running = true;
+  data.start = Date.now();
+  localStorage.setItem(key, JSON.stringify(data));
+
+  intervals[i] = setInterval(()=>{
+    const d = JSON.parse(localStorage.getItem(key));
+    if (!d.running) return;
+    updateDisplay(i, d.elapsed + (Date.now()-d.start));
+  },1000);
+
+  document.getElementById(`box${i}`).className = "player started";
+  updateCounts();
+}
+
+function pauseTimer(i){
+  const key = `ps${i}`;
+  let d = JSON.parse(localStorage.getItem(key));
+  if (!d || !d.running) return;
+  d.elapsed += Date.now()-d.start;
+  d.running = false;
+  localStorage.setItem(key, JSON.stringify(d));
+  clearInterval(intervals[i]);
+  updateDisplay(i, d.elapsed);
+
+  document.getElementById(`box${i}`).className = "player paused";
+  updateCounts();
+}
+
+function resumeTimer(i){ startTimer(i); }
+
+function resetTimer(i){
+  localStorage.removeItem(`ps${i}`);
+  clearInterval(intervals[i]);
+  document.getElementById(`time${i}`).textContent="00:00:00";
+  document.getElementById(`cost${i}`).textContent="💰 0 دینار";
+  document.getElementById(`box${i}`).className = "player";
+  updateCounts();
+}
+
+function loadPlayer(i){
+  const d=document.createElement("div");
+  d.className="player";
+  d.id=`box${i}`;
+  d.innerHTML=`
+    <h4>PlayStation ${i}</h4>
+    <div class="time" id="time${i}">00:00:00</div>
+    <div class="cost" id="cost${i}">💰 0 دینار</div>
+    <button class="start-btn" onclick="startTimer(${i})">Start</button>
+    <button class="pause-btn" onclick="pauseTimer(${i})">Pause</button>
+    <button class="resume-btn" onclick="resumeTimer(${i})">Resume</button>
+    <button class="reset-btn" onclick="resetTimer(${i})">Reset</button>
+  `;
+  playersDiv.appendChild(d);
+}
+
+function updateCounts(){
+  let s=0,n=0;
+  for(let i=1;i<=numPlayers;i++){
+    const d=JSON.parse(localStorage.getItem(`ps${i}`));
+    d?.running ? s++ : n++;
+  }
+  countStarted.textContent=s;
+  countNotStarted.textContent=n;
+}
+
+for(let i=1;i<=numPlayers;i++) loadPlayer(i);
+updateCounts();
+</script>
+
+</body>
+</html>
